@@ -70,12 +70,7 @@
         <input id="hours" inputmode="decimal" value="0">
         <button type="button" id="plus">＋</button>
       </div>
-      <div class="tip">以半小時為單位，0～12 小時；只申請誤餐或出勤未休就填 0</div>
-    </div>
-    <div class="fld">
-      <label>其他申請（可複選）</label>
-      <div class="chips" id="extras"><button type="button" data-x="meal">誤餐申請</button><button type="button" data-x="norest">出勤未休</button></div>
-      <div class="tip">有就點一下變色，沒有就不用點</div>
+      <div class="tip">以半小時為單位，最多 12 小時；誤餐、出勤未休改在打下班卡時勾選</div>
     </div>
   </div>
 
@@ -224,7 +219,6 @@ function load(){
       TODAY = d.date;
       if (!d.meal_ok){   // msg40631：誤餐只開放給名單上的人（後端也擋）
         [].forEach.call(document.querySelectorAll('[data-x="meal"]'), function(b){ b.classList.remove("on"); b.style.display="none"; });
-        [].forEach.call(document.querySelectorAll(".tip"), function(t){ t.textContent = t.textContent.replace("只申請誤餐或出勤未休就填 0","只申請出勤未休就填 0"); });
       }
       if (T==="加班"){ renderAtt(d.today); $("ot").style.display=""; }
       else {
@@ -248,15 +242,13 @@ function load(){
     [].forEach.call(document.querySelectorAll("#mkKinds button"), function(x){ x.className = x===b ? "on" : ""; });
   };
 });
-[].forEach.call(document.querySelectorAll("#extras button, #mkExtras button"), function(b){
+[].forEach.call(document.querySelectorAll("#mkExtras button"), function(b){
   b.onclick = function(){ b.classList.toggle("on"); };
 });
 
 $("send").onclick = function(){
   var body = {u:U, s:S, type:T};
-  if (T==="加班"){ setHours($("hours").value); body.hours = parseFloat($("hours").value);
-    body.meal = $("extras").querySelector('[data-x="meal"]').classList.contains("on");
-    body.norest = $("extras").querySelector('[data-x="norest"]').classList.contains("on"); }
+  if (T==="加班"){ setHours($("hours").value); body.hours = parseFloat($("hours").value); }
   else if (T==="補卡"){
     if (!A){ msg("bad","請在日曆上選日期"); return; }
     if (!MKK){ msg("bad","請選要補哪一種卡"); return; }
