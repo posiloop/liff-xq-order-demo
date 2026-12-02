@@ -99,7 +99,10 @@
     <div class="fld"><label>要補哪一種卡</label>
       <div class="chips" id="mkKinds"><button type="button" data-k="上班">上班</button><button type="button" data-k="下班">下班</button><button type="button" data-k="休息">休息</button><button type="button" data-k="返回">返回</button></div></div>
     <div class="fld"><label>補卡時間</label>
-      <div style="display:flex;gap:8px;align-items:center"><select id="mkH"></select><b>:</b><select id="mkM"></select></div></div>
+      <div style="display:flex;gap:8px;align-items:center"><select id="mkH"></select><b>:</b><select id="mkM"></select></div>
+      <button type="button" id="mkAdd" style="margin-top:10px;width:100%;border:1.5px solid var(--sel);color:var(--sel);background:#fff;border-radius:10px;padding:10px;font-size:15px;font-weight:700">＋ 加入這一筆</button>
+      <div class="tip">同一天要補好幾筆（例如上班＋下班），一筆一筆加進下面清單，最後一次送出、一次核可</div></div>
+    <div class="fld"><label>這次要補的卡</label><div id="mkList"><div class="empty">還沒加入</div></div></div>
     <div class="fld">
       <label>其他申請（可複選）</label>
       <div class="chips" id="mkExtras"><button type="button" data-x="meal">誤餐申請</button><button type="button" data-x="norest">出勤未休</button></div>
@@ -112,7 +115,7 @@
 var ENDPOINT = "https://hook.aemassinc.net/xq";
 var P = new URLSearchParams(location.search);
 var U = P.get("u") || "", S = P.get("s") || "", T = P.get("t") || "";
-var A = null, B = null, LEAVE = "", VIEW = null, TODAY = "", LEN = "day", MKK = "";
+var A = null, B = null, LEAVE = "", VIEW = null, TODAY = "", LEN = "day", MKK = "", MKL = [];
 
 function $(id){ return document.getElementById(id); }
 function esc(t){ return String(t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];}); }
@@ -183,7 +186,7 @@ function loadDay(k){
     .catch(function(){ $("mkDay").innerHTML = '<div class="empty">連線失敗，請再點一次日期</div>'; });
 }
 function pick(k){
-  if (T==="補卡"){ if (k > TODAY) return; A = k; B = k; renderCal(); loadDay(k); return; }
+  if (T==="補卡"){ if (k > TODAY) return; if (k !== A){ MKL = []; renderMk(); } A = k; B = k; renderCal(); loadDay(k); return; }
   if (!A || A!==B){ A = k; B = k; }          // 沒選或已是區間 ⇒ 重新從這天開始
   else if (k < A){ B = A; A = k; }
   else if (k === A){ A = null; B = null; }   // 再點同一天＝取消
@@ -242,6 +245,30 @@ function load(){
     [].forEach.call(document.querySelectorAll("#mkKinds button"), function(x){ x.className = x===b ? "on" : ""; });
   };
 });
+// msg41924：同一天好幾筆補卡一次送、一次核可
+function renderMk(){
+  MKL.sort(function(a,b){ return a.time < b.time ? -1 : a.time > b.time ? 1 : 0; });
+  $("mkList").innerHTML = MKL.length ? MKL.map(function(x,i){
+    return '<div class="ln"><span>'+esc(x.kind)+'</span><span class="r">'+esc(x.time)+'<button type="button" class="del" data-i="'+i+'">刪除</button></span></div>'; }).join("")
+    : '<div class="empty">還沒加入</div>';
+  [].forEach.call(document.querySelectorAll("#mkList .del"), function(b){
+    b.onclick = function(){ MKL.splice(+b.getAttribute("data-i"),1); renderMk(); };
+  });
+}
+function mkCur(){
+  if (!MKK || $("mkH").value==="" || $("mkM").value==="") return null;
+  return {kind:MKK, time:$("mkH").value+":"+$("mkM").value};
+}
+function mkReset(){
+  MKK = ""; $("mkH").value = ""; $("mkM").value = "";
+  [].forEach.call(document.querySelectorAll("#mkKinds button"), function(x){ x.className = ""; });
+}
+$("mkAdd").onclick = function(){
+  var c = mkCur();
+  if (!c){ msg("bad", !MKK ? "請選要補哪一種卡" : "請選補卡時間"); return; }
+  if (MKL.some(function(x){ return x.time===c.time; })){ msg("bad","清單裡已經有 "+c.time+" 這一筆"); return; }
+  MKL.push(c); renderMk(); mkReset(); msg("", "");
+};
 [].forEach.call(document.querySelectorAll("#mkExtras button"), function(b){
   b.onclick = function(){ b.classList.toggle("on"); };
 });
@@ -251,9 +278,11 @@ $("send").onclick = function(){
   if (T==="加班"){ setHours($("hours").value); body.hours = parseFloat($("hours").value); }
   else if (T==="補卡"){
     if (!A){ msg("bad","請在日曆上選日期"); return; }
-    if (!MKK){ msg("bad","請選要補哪一種卡"); return; }
-    if ($("mkH").value==="" || $("mkM").value===""){ msg("bad","請選補卡時間"); return; }
-    body.date = A; body.kind = MKK; body.time = $("mkH").value+":"+$("mkM").value;
+    var c = mkCur(), items = MKL.slice();
+    if (c && !items.some(function(x){ return x.time===c.time; })) items.push(c);   // 選了沒按加入也算
+    if (!items.length){ msg("bad", !MKK ? "請選要補哪一種卡" : "請選補卡時間"); return; }
+    if (MKK && !c){ msg("bad","請選補卡時間"); return; }
+    body.date = A; body.items = items;
     body.meal = $("mkExtras").querySelector('[data-x="meal"]').classList.contains("on");
     body.norest = $("mkExtras").querySelector('[data-x="norest"]').classList.contains("on");
   }
