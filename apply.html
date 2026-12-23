@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>享奇雞 叫貨 · 申請認證</title>
-<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
   :root{
     --bg:#f5f5f3; --card:#fff; --line:#e0ddd8; --ink:#1c1c1c; --muted:#6b6b6b;
@@ -246,7 +245,12 @@ var STORES_URL = "https://hook.aemassinc.net/xq/stores";
     });
 })();
 
-if (LIFF_ID && window.liff) {
+// 🔴 SDK 不可放回 <head> 同步載入：2026-12-23 LINE 的 CDN 有一台連不上，整頁卡白（軒徹 msg45842／45848）。
+//    網址帶了身分（u/s）就走 C 路直接打後端，用不到 SDK ⇒ 完全不載；
+//    ⛔ 也不要改成「帶身分也背景載」：liff.init 會重新導向一次，晚到的話會把人家填到一半的資料洗掉。
+//    沒帶身分才背景載，載不到就照原本退回 B 路。
+function initLiff(){
+  if (!window.liff) return;
   try {
     liff.init({ liffId: LIFF_ID })
       .then(function(){
@@ -257,6 +261,13 @@ if (LIFF_ID && window.liff) {
       .then(function(p){ if (p) lineUserId = p.userId || ""; })
       .catch(function(){ liffReady = false; });   // 失敗就退回 B，不擋使用者
   } catch (e) { liffReady = false; }
+}
+if (LIFF_ID && !(Q_UID && Q_SIG)) {
+  var sdk = document.createElement("script");
+  sdk.src = "https://static.line-scdn.net/liff/edge/2/sdk.js";
+  sdk.async = true;
+  sdk.onload = initLiff;
+  document.head.appendChild(sdk);
 }
 
 function show(id){
