@@ -169,23 +169,38 @@
 var UNPAID_SHOWN = {};
 function fmtN(n){ return Number(n||0).toLocaleString("en-US",{maximumFractionDigits:0}); }
 function mdLabel(iso){ var p=String(iso).split("-"); return Number(p[1])+" 月 "+Number(p[2])+" 日"; }
+/* 「逾期但先放行」那種通知拿掉了（軒徹 2026-12-23 msg45748）；沒鎖的店改跳「未到期應付帳款」（msg45760）。 */
+function pendingSum(d){ return (d.pending||[]).reduce(function(t,x){ return t+Number(x.amount||0); },0); }
+function pendingTable(d){
+  return '<div style="margin-top:16px;font-weight:700">未到期應付帳款</div><table>'
+    + d.pending.map(function(x){ return '<tr><td>'+Number(x.month.slice(5))+' 月'+({A:"上半",B:"下半"}[x.half]||"")+'貨款'
+      +'<div style="font-size:13px;color:var(--muted)">'+mdLabel(x.pay_by)+'到期</div></td><td>$'+fmtN(x.amount)+'</td></tr>'; }).join("")
+    + '</table>';
+}
+function showPending(d){
+  if(!(d.pending||[]).length) return;
+  var m=document.createElement("div"); m.className="unpaid-mask";
+  m.innerHTML='<div class="unpaid-box"><div class="hd" style="background:#d97706">未到期應付帳款</div><div class="bd">'
+    +esc(d.store||"")+' 應付帳款'+pendingTable(d).replace(/^<div.*?<\/div>/,"")
+    +'<div class="usum"><span>合計</span><span>$'+fmtN(pendingSum(d))+'</span></div>'
+    +'<div class="warn" style="background:#f3f4f6;color:var(--ink);font-weight:400">超過付款日未付清，將暫停叫貨。<br>付款後請把匯款證明私訊給軒徹。</div></div>'
+    +'<button type="button">我知道了</button></div>';
+  m.querySelector("button").onclick=function(){ m.remove(); };
+  document.body.appendChild(m);
+}
 function showUnpaid(d){
-  if(!d || !d.ok || !d.items || !d.items.length) return;
-  var rows = d.items.map(function(x){ return '<tr><td>'+Number(x.month.slice(5))+' 月貨款</td><td>$'+fmtN(x.amount)+'</td></tr>'; }).join("");
-  var hd, warn;
-  if(d.blocked){
-    hd = '⛔ 本店叫貨功能已暫停';
-    warn = '<div class="warn" style="background:#f3f4f6;color:var(--ink);font-weight:400">付款後請把匯款證明私訊給軒徹，<br>確認入帳後會自動恢復叫貨。</div>';
-  } else {
-    hd = '⚠️ 貨款未付通知';
-    warn = '<div class="warn">' + (d.block_date
-      ? '請儘速付款。若於 <u>'+mdLabel(d.block_date)+'</u> 前仍未付清，將暫停本店叫貨功能，部分應到貨商品也將暫停出貨。'
-      : '請儘速付款，逾期未付將暫停本店叫貨功能，部分應到貨商品也將暫停出貨。') + '</div>';
-  }
+  if(!d || !d.ok) return;
+  if(!d.blocked){ showPending(d); return; }
+  var rows = d.items.map(function(x){ return '<tr><td>'+Number(x.month.slice(5))+' 月'+({A:"上半",B:"下半"}[x.half]||"")+'貨款'
+    +(x.lock_date?'<div style="font-size:13px;color:var(--muted)">'+mdLabel(x.lock_date)+'起暫停叫貨</div>':'')
+    +'</td><td>$'+fmtN(x.amount)+'</td></tr>'; }).join("");
+  var hd = '⛔ 本店叫貨功能已暫停';
+  var warn = '<div class="warn" style="background:#f3f4f6;color:var(--ink);font-weight:400">付款後請把匯款證明私訊給軒徹，<br>逾期貨款確認入帳後會自動恢復叫貨。</div>';
+  var pendHtml = (d.pending||[]).length ? pendingTable(d) + '<div class="usum"><span>全部未付</span><span>$'+fmtN(Number(d.total)+pendingSum(d))+'</span></div>' : '';
   var m=document.createElement("div"); m.className="unpaid-mask";
   m.innerHTML='<div class="unpaid-box"><div class="hd">'+hd+'</div><div class="bd">'
-    +esc(d.store||"")+' 目前有以下貨款尚未付清：<table>'+rows+'</table>'
-    +'<div class="usum"><span>合計未付</span><span>$'+fmtN(d.total)+'</span></div>'+warn+'</div>'
+    +esc(d.store||"")+' 以下貨款逾期未付，已暫停叫貨，部分應到貨商品也將暫停出貨：<table>'+rows+'</table>'
+    +'<div class="usum"><span>逾期合計</span><span>$'+fmtN(d.total)+'</span></div>'+pendHtml+warn+'</div>'
     +'<button type="button">我知道了</button></div>';
   m.querySelector("button").onclick=function(){ m.remove(); };
   document.body.appendChild(m);
