@@ -598,7 +598,7 @@ function showPending(d){
   m.innerHTML='<div class="unpaid-box"><div class="hd" style="background:#d97706">未到期應付帳款</div><div class="bd">'
     +esc(d.store||"")+' 應付帳款'+pendingTable(d).replace(/^<div.*?<\/div>/,"")
     +'<div class="sum"><span>合計</span><span>$'+fmt(pendingSum(d))+'</span></div>'
-    +'<div class="warn" style="background:#f3f4f6;color:var(--ink);font-weight:400">超過付款日未付清，將暫停叫貨。<br>付款後請把匯款證明私訊給軒徹。</div></div>'
+    +'<div class="warn" style="background:#f3f4f6;color:var(--ink);font-weight:400"><div style="padding-left:1.2em;text-indent:-1.2em">1.逾期未付清，將停止供貨</div><div style="padding-left:1.2em;text-indent:-1.2em">2.已有逾期紀錄者，將逐次縮減貨款寬限期</div><div style="padding-left:1.2em;text-indent:-1.2em">3.付款後請通知，確認入帳後會自動恢復供貨</div></div></div>'
     +'<button type="button">我知道了</button></div>';
   m.querySelector("button").onclick=function(){ m.remove(); };
   document.body.appendChild(m);
@@ -621,7 +621,7 @@ function showBlocked(d){
   m.innerHTML='<div class="unpaid-box"><div class="hd">⛔ 本店叫貨功能已暫停</div><div class="bd">'
     +esc(d.store||"")+' 以下貨款逾期未付，已暫停叫貨，部分應到貨商品也將暫停出貨：<table>'+rows+'</table>'
     +'<div class="sum"><span>逾期合計</span><span>$'+fmt(d.total)+'</span></div>'+pendHtml
-    +'<div class="warn" style="background:#f3f4f6;color:var(--ink);font-weight:400">付款後請把匯款證明私訊給軒徹，<br>逾期貨款確認入帳後會自動恢復叫貨。</div></div>'
+    +'<div class="warn" style="background:#f3f4f6;color:var(--ink);font-weight:400"><div style="padding-left:1.2em;text-indent:-1.2em">1.逾期未付清，將停止供貨</div><div style="padding-left:1.2em;text-indent:-1.2em">2.已有逾期紀錄者，將逐次縮減貨款寬限期</div><div style="padding-left:1.2em;text-indent:-1.2em">3.付款後請通知，確認入帳後會自動恢復供貨</div></div></div>'
     +'<button type="button">關閉</button></div>';
   m.querySelector("button").onclick=()=>m.remove();
   document.body.appendChild(m);
